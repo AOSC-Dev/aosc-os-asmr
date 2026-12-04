@@ -73,6 +73,7 @@ manual/repository.toml          仓库兼容策略
 manual/apps/<id>/app.toml       手写字段覆盖与外部应用
 manual/apps/<id>/description.*.md  长介绍
 manual/apps/<id>/assets/        Icon、头图和截图
+manual/apps/<id>/preprocessing/*.toml  APRIL 预处理规则
 manual/collections/*.toml       有序应用集合，含装机必备 essentials.toml
 manual/homepage/hero.toml       首页头图的文案、图片路径和跳转目标
 manual/homepage/assets/         首页头图素材
@@ -86,3 +87,5 @@ dist/v1/                       生成的 JSON 和复制后的媒体
 
 生产 Metadata 不应复制到手工索引。`index.json`、`homepage.json`、应用详情 JSON、集合和文件摘要清单均由
 `asmr build` 自动生成。
+
+外部 DEB 的预处理规则及生成 JSON 见 [APRIL 维护指南](docs/april.zh-CN.md)。

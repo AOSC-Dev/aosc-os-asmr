@@ -78,6 +78,28 @@ jobs:
             test -s "$catalog/homepage.json"
           done
 
+      - name: Check compiled APRIL example before upload
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+
+          catalog = Path(os.environ["RUNNER_TEMP"]) / "asmr-examples/v1"
+          app = json.loads((catalog / "apps/sample-assisted-app.json").read_text())
+          preprocessing = app["installers"][0]["preprocessing"]
+          assert preprocessing["kind"] == "april"
+          manifest = json.loads((catalog / "manifest.json").read_text())
+          files = {entry["path"]: entry for entry in manifest["files"]}
+          for relative in preprocessing["rules"]:
+              content = (catalog / relative).read_bytes()
+              rules = json.loads(content)
+              assert len(rules) == 1 and rules[0]["schema"] == "0"
+              assert files[relative]["sha256"] == hashlib.sha256(content).hexdigest()
+              assert files[relative]["bytes"] == len(content)
+          PY
+
       - name: Upload generated catalogs
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:

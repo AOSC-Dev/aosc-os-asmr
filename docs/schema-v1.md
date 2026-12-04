@@ -168,7 +168,7 @@ architectures = ["amd64"]
 version_source = "deb-control"
 ```
 
-Metadata must not contain page selectors, scraping rules, cookies, temporary
+`app.toml` must not contain page selectors, scraping rules, cookies, temporary
 tokens, shell commands, or automatic-click scripts.
 
 ### 3.4 `external-link`
@@ -189,6 +189,14 @@ landing_url = "https://vendor.example/download"
 ```
 
 This kind uses a landing page and omits `package` and `artifact`.
+
+### 3.5 APRIL preprocessing
+
+Only `direct-deb` and `browser-assisted-deb` installers of an `external = true`
+application may use `[installers.preprocessing]`. Set `kind = "april"` and
+`rules` to a nonempty, duplicate-free list of `preprocessing/*.toml` paths.
+See the [APRIL guide](april.md) for fields, path constraints, and JSON output.
+Separate APRIL files may contain reviewed maintainer scripts and file operations.
 
 ## 4. Collections
 
@@ -244,6 +252,7 @@ dist/v1/homepage.json
 dist/v1/homepage/assets/
 dist/v1/apps/<id>.json
 dist/v1/apps/<id>/assets/
+dist/v1/apps/<id>/preprocessing/<stem>.json
 dist/v1/manifest.json
 ```
 

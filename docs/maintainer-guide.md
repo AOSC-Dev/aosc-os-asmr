@@ -22,7 +22,7 @@ for input responsibilities and output restrictions.
    through `installers`.
 4. Do not store installed state, current versions, or upgrade state in ASMR.
 5. Do not store scripts, cookies, temporary download URLs, or scraping rules in
-   metadata.
+   `app.toml`. Separate APRIL rules follow the [APRIL guide](april.md).
 6. Use `unknown` for uncertain disclosures. Unknown is not the same as false.
 
 ## 2. Prepare the environment
@@ -127,8 +127,9 @@ Use `browser-assisted-deb`. Metadata describes only:
 - redistribution, automation, and license-acceptance policy.
 
 Aoska opens the landing page so the user can download the file. Keep temporary
-URLs and browser automation out of the catalog. For both DEB types, the
-metadata ends with the expected artifact fields.
+URLs and browser automation out of the catalog. For either DEB type in an
+external app, optional [APRIL preprocessing](april.md) can describe required
+package changes.
 
 ### AOSKA cannot install the software
 
@@ -190,7 +191,7 @@ Common validation failures include:
 - the default locale lacks a name, summary, or screenshot alternative text;
 - a collection references an unknown application;
 - a browser-assisted installer has no allowed download origin;
-- metadata contains a script or an unresolved `TODO:`.
+- `app.toml` contains a script, or metadata contains an unresolved `TODO:`.
 
 ## 8. Pull request review
 

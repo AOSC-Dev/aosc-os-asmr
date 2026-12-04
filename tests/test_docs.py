@@ -21,6 +21,8 @@ class DocumentationTests(unittest.TestCase):
             "docs/maintainer-guide.zh-CN.md",
             "docs/schema-v1.md",
             "docs/schema-v1.zh-CN.md",
+            "docs/april.md",
+            "docs/april.zh-CN.md",
         )
 
         missing = [path for path in required if not (REPOSITORY_ROOT / path).is_file()]
