@@ -17,7 +17,8 @@
 2. 不人工维护搜索索引、应用详情 JSON 或推荐项的名称和 Icon。
 3. App ID 与 DEB 包名分离；通过 `installers` 建立绑定。
 4. 不把已安装状态、当前版本或更新状态写入 ASMR。
-5. 不在 Metadata 中保存脚本、Cookie、临时下载链接或网页爬取规则。
+5. 不在 `app.toml` 中保存脚本、Cookie、临时下载链接或网页爬取规则。独立 APRIL 规则见
+   [APRIL 维护指南](april.zh-CN.md)。
 6. 不确定的声明使用 `unknown`，不要把未知写成 `false`。
 
 ## 2. 准备环境
@@ -117,7 +118,7 @@ names = ["firefox"]
 - 再分发、自动化和许可证政策。
 
 Aoska 打开上游页面，由用户在浏览器中下载文件。临时 URL 和浏览器自动化脚本不得写入目录。
-两种外部 DEB 条目均只描述获取策略和预期制品。
+两种外部 DEB 条目还可引用 [APRIL 预处理规则](april.zh-CN.md)，描述所需的包修改。
 
 ### AOSKA 不能负责安装
 
@@ -171,7 +172,7 @@ python3 -m json.tool dist/v1/homepage.json
 - 默认语言缺少名称、简介或截图 alt；
 - Collection 引用了不存在的应用；
 - browser-assisted installer 没有限制下载 Origin；
-- Metadata 出现脚本或未替换的 `TODO:`。
+- `app.toml` 出现脚本，或 Metadata 存在未替换的 `TODO:`。
 
 ## 8. PR 审核
 

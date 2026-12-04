@@ -25,3 +25,6 @@ Changes to `installers`, download origins, package names, publisher
 relationships, or disclosures are supply-chain-sensitive. Explain the
 verification evidence in the pull request and obtain maintainer review.
 
+APRIL rules are installation code too; review scripts, file operations, and
+resource origins. See the [APRIL guide](docs/april.md) for the format and checks.
+Commit handwritten sources, not generated `dist/` files.

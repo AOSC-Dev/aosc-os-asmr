@@ -158,7 +158,7 @@ architectures = ["amd64"]
 version_source = "deb-control"
 ```
 
-Metadata 不得包含网页选择器、爬取规则、Cookie、临时 Token、Shell 命令或自动点击脚本。
+`app.toml` 不得包含网页选择器、爬取规则、Cookie、临时 Token、Shell 命令或自动点击脚本。
 
 ### 3.4 `external-link`
 
@@ -177,6 +177,13 @@ landing_url = "https://vendor.example/download"
 ```
 
 该类型使用网页入口，省略 `package` 和 `artifact`。
+
+### 3.5 APRIL 预处理
+
+只有 `external = true` 应用的 `direct-deb` 和 `browser-assisted-deb` installer
+可使用 `[installers.preprocessing]`。`kind = "april"`，`rules` 为非空、不重复的
+`preprocessing/*.toml` 路径列表。详细字段、目录约束及 JSON 输出见
+[APRIL 维护指南](april.zh-CN.md)。独立 APRIL 中允许需要审核的维护脚本和文件操作。
 
 ## 4. Collections
 
@@ -226,6 +233,7 @@ dist/v1/homepage.json
 dist/v1/homepage/assets/
 dist/v1/apps/<id>.json
 dist/v1/apps/<id>/assets/
+dist/v1/apps/<id>/preprocessing/<stem>.json
 dist/v1/manifest.json
 ```
 

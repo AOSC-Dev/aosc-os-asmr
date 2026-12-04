@@ -1,0 +1,14 @@
+# This rule illustrates the format; it has not been tested against a real package.
+schema = "0"
+name = "sample-assisted-app"
+compatible_versions = "== 1.0.0"
+total_conversion = false
+
+[overrides]
+depends = ["libc6"]
+
+[overrides.scripts]
+postinst = ""
+
+[files."/etc/sample-assisted-app/obsolete.conf"]
+action = "remove"
