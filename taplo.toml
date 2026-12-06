@@ -17,6 +17,12 @@ include = ["manual/apps/**/app.toml", "examples/manual/apps/**/app.toml"]
 path = "schemas/app.schema.json"
 
 [[rule]]
+include = ["manual/apps/*/preprocessing/*.toml", "examples/manual/apps/*/preprocessing/*.toml"]
+
+[rule.schema]
+path = "schemas/april.schema.json"
+
+[[rule]]
 include = ["manual/collections/*.toml", "examples/manual/collections/*.toml"]
 
 [rule.schema]

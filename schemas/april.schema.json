@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aosc.io/asmr/schemas/april.schema.json",
+  "$comment": "ASMR authoring constraints for APRIL schema 0, based on AOSC-Dev/april src/april.rs at ad9ac51e34487d5bbda8c41799b50c22529f5275. Version expressions and resource arguments are not evaluated by the catalog builder.",
+  "title": "APRIL reconstruction rule",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "name", "compatible_versions", "overrides"],
+  "properties": {
+    "schema": { "const": "0" },
+    "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9+.-]*$" },
+    "compatible_versions": { "$ref": "#/$defs/nonemptyString" },
+    "total_conversion": { "type": "boolean", "default": false },
+    "overrides": { "$ref": "#/$defs/overrides" },
+    "files": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/nonemptyString" },
+      "additionalProperties": { "$ref": "#/$defs/fileOperation" }
+    }
+  },
+  "if": {
+    "required": ["total_conversion"],
+    "properties": { "total_conversion": { "const": true } }
+  },
+  "then": {
+    "properties": {
+      "overrides": {
+        "required": ["name", "version", "arch", "installed_size", "section", "description", "depends"]
+      }
+    }
+  },
+  "$defs": {
+    "nonemptyString": { "type": "string", "pattern": "\\S" },
+    "stringList": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "overrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "arch": { "type": "string" },
+        "section": { "type": "string" },
+        "description": { "type": "string" },
+        "essential": { "type": "boolean" },
+        "installed_size": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+        "depends": { "$ref": "#/$defs/stringList" },
+        "recommends": { "$ref": "#/$defs/stringList" },
+        "suggests": { "$ref": "#/$defs/stringList" },
+        "enhances": { "$ref": "#/$defs/stringList" },
+        "pre_depends": { "$ref": "#/$defs/stringList" },
+        "breaks": { "$ref": "#/$defs/stringList" },
+        "conflicts": { "$ref": "#/$defs/stringList" },
+        "replaces": { "$ref": "#/$defs/stringList" },
+        "provides": { "$ref": "#/$defs/stringList" },
+        "conffiles": { "$ref": "#/$defs/stringList" },
+        "scripts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prerm": { "type": "string" },
+            "postrm": { "type": "string" },
+            "preinst": { "type": "string" },
+            "postinst": { "type": "string" },
+            "triggers": { "type": "string" }
+          }
+        }
+      }
+    },
+    "fileOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action"],
+      "properties": {
+        "action": {
+          "enum": ["remove", "move", "copy", "link", "patch", "binary-patch", "divert", "track", "overwrite", "add", "chmod", "mkdir"]
+        },
+        "phase": { "enum": ["unpack", "postinst"], "default": "unpack" },
+        "arg": { "type": ["string", "integer"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "enum": ["remove", "track", "mkdir"] } } },
+          "then": { "not": { "required": ["arg"] } }
+        },
+        {
+          "if": { "properties": { "action": { "enum": ["move", "copy", "link", "patch", "binary-patch", "divert", "overwrite", "add"] } } },
+          "then": { "required": ["arg"], "properties": { "arg": { "type": "string" } } }
+        },
+        {
+          "if": { "properties": { "action": { "const": "chmod" } } },
+          "then": { "required": ["arg"], "properties": { "arg": { "type": "integer", "minimum": 0, "maximum": 65535 } } }
+        }
+      ]
+    }
+  }
+}

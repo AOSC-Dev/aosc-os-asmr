@@ -23,6 +23,7 @@ from urllib.parse import urlparse
 APP_ID_RE = re.compile(r"^[a-z0-9][a-z0-9+._-]*$")
 PACKAGE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9+.-]*$")
 ARCH_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+APRIL_PATH_RE = re.compile(r"^preprocessing/[a-z0-9][a-z0-9._-]*\.toml$")
 MEDIA_SUFFIXES = {".avif", ".jpeg", ".jpg", ".png", ".svg", ".webp"}
 VISIBILITIES = {"listed", "unlisted", "hidden"}
 LIFECYCLES = {"active", "deprecated", "blocked"}
@@ -94,6 +95,7 @@ class Catalog:
     app_dirs: dict[str, Path]
     collections: dict[str, dict[str, Any]]
     homepage: dict[str, Any]
+    april_rules: dict[str, dict[str, Any]]
     abbs_inventory: dict[str, Any] | None = None
 
 
@@ -395,6 +397,7 @@ def _validate_installer(
             "policy",
             "acquisition",
             "artifact",
+            "preprocessing",
         },
         path,
         field,
@@ -563,6 +566,139 @@ def _validate_installer(
                 Problem(path, field, "external-link must not define package or artifact")
             )
     return installer_id, kind
+
+
+def _validate_april_rule(data: dict[str, Any], path: Path, problems: list[Problem]) -> None:
+    _reject_unknown_keys(
+        data, {"schema", "name", "compatible_versions", "total_conversion", "overrides", "files"},
+        path, "", problems,
+    )
+    if data.get("schema") != "0":
+        problems.append(Problem(path, "schema", 'must equal "0"'))
+    name = _string(data, "name", path, "name", problems)
+    if name is not None and not PACKAGE_NAME_RE.fullmatch(data["name"]):
+        problems.append(Problem(path, "name", "must be a DEB package name"))
+    _string(data, "compatible_versions", path, "compatible_versions", problems)
+    if "total_conversion" in data and type(data["total_conversion"]) is not bool:
+        problems.append(Problem(path, "total_conversion", "must be a boolean"))
+
+    overrides = _table(data, "overrides", path, "overrides", problems)
+    text_fields = {"name", "version", "arch", "section", "description"}
+    list_fields = {
+        "depends", "recommends", "suggests", "enhances", "pre_depends", "breaks",
+        "conflicts", "replaces", "provides", "conffiles",
+    }
+    _reject_unknown_keys(
+        overrides, text_fields | list_fields | {"essential", "installed_size", "scripts"},
+        path, "overrides", problems,
+    )
+    if data.get("total_conversion") is True:
+        for key in sorted(text_fields | {"installed_size", "depends"}):
+            if key not in overrides:
+                problems.append(Problem(path, f"overrides.{key}", "required for total_conversion"))
+    for key in sorted(text_fields & overrides.keys()):
+        if not isinstance(overrides[key], str):
+            problems.append(Problem(path, f"overrides.{key}", "must be a string"))
+    for key in sorted(list_fields & overrides.keys()):
+        values = overrides[key]
+        if not isinstance(values, list) or any(not isinstance(value, str) for value in values):
+            problems.append(Problem(path, f"overrides.{key}", "must be a list of strings"))
+    if "essential" in overrides and type(overrides["essential"]) is not bool:
+        problems.append(Problem(path, "overrides.essential", "must be a boolean"))
+    if "installed_size" in overrides:
+        size = overrides["installed_size"]
+        if type(size) is not int or not 0 <= size <= 2**64 - 1:
+            problems.append(Problem(path, "overrides.installed_size", "must be an unsigned 64-bit integer"))
+    if "scripts" in overrides:
+        scripts = _table(overrides, "scripts", path, "overrides.scripts", problems)
+        _reject_unknown_keys(
+            scripts, {"prerm", "postrm", "preinst", "postinst", "triggers"},
+            path, "overrides.scripts", problems,
+        )
+        for key, value in scripts.items():
+            if not isinstance(value, str):
+                problems.append(Problem(path, f"overrides.scripts.{key}", "must be a string"))
+
+    if "files" not in data:
+        return
+    files = _table(data, "files", path, "files", problems)
+    no_arg = {"remove", "track", "mkdir"}
+    text_arg = {"move", "copy", "link", "patch", "binary-patch", "divert", "overwrite", "add"}
+    for target, operation in files.items():
+        field = f"files.{target}"
+        if not _is_nonempty_string(target):
+            problems.append(Problem(path, field, "file path must not be empty"))
+        if not isinstance(operation, dict):
+            problems.append(Problem(path, field, "must be a table"))
+            continue
+        _reject_unknown_keys(operation, {"action", "arg", "phase"}, path, field, problems)
+        for key, allowed in (("action", no_arg | text_arg | {"chmod"}), ("phase", {"unpack", "postinst"})):
+            if key == "phase" and key not in operation:
+                continue
+            value = operation.get(key)
+            if not isinstance(value, str) or value not in allowed:
+                problems.append(Problem(path, f"{field}.{key}", f"must be one of: {', '.join(sorted(allowed))}"))
+        action = operation.get("action")
+        if not isinstance(action, str):
+            continue
+        if action in no_arg and "arg" in operation:
+            problems.append(Problem(path, f"{field}.arg", f"{action} must not define arg"))
+        elif action in text_arg and not isinstance(operation.get("arg"), str):
+            problems.append(Problem(path, f"{field}.arg", f"{action} requires a string"))
+        elif action == "chmod":
+            mode = operation.get("arg")
+            if type(mode) is not int or not 0 <= mode <= 65535:
+                problems.append(Problem(path, f"{field}.arg", "chmod requires an unsigned 16-bit integer"))
+
+
+def _read_april_rules(app: dict[str, Any], app_dir: Path, problems: list[Problem]) -> dict[str, dict[str, Any]]:
+    rules: dict[str, dict[str, Any]] = {}
+    referenced: set[str] = set()
+    installers = app.get("installers", [])
+    if not isinstance(installers, list):
+        return rules
+    for index, installer in enumerate(installers):
+        if not isinstance(installer, dict) or "preprocessing" not in installer:
+            continue
+        path = app_dir / "app.toml"
+        field = f"installers[{index}].preprocessing"
+        preprocessing = _table(installer, "preprocessing", path, field, problems)
+        _reject_unknown_keys(preprocessing, {"kind", "rules"}, path, field, problems)
+        if preprocessing.get("kind") != "april":
+            problems.append(Problem(path, f"{field}.kind", "must equal april"))
+        if app.get("external") is not True or installer.get("kind") not in ("direct-deb", "browser-assisted-deb"):
+            problems.append(Problem(path, field, "requires an external direct-deb or browser-assisted-deb installer"))
+        _string_list(preprocessing, "rules", path, f"{field}.rules", problems)
+        sources = preprocessing.get("rules")
+        if not isinstance(sources, list):
+            continue
+        seen: set[str] = set()
+        for relative in sources:
+            if not isinstance(relative, str) or not APRIL_PATH_RE.fullmatch(relative):
+                problems.append(Problem(path, f"{field}.rules", "must reference preprocessing/<name>.toml"))
+                continue
+            if relative in seen:
+                problems.append(Problem(path, f"{field}.rules", "rule references must be unique within the installer"))
+            seen.add(relative)
+            referenced.add(relative)
+            source = app_dir / relative
+            if not source.resolve().is_relative_to(app_dir.resolve() / "preprocessing"):
+                problems.append(Problem(path, f"{field}.rules", "must not leave the app preprocessing directory"))
+                continue
+            if relative not in rules:
+                rule = _load_toml(source, problems)
+                if rule is None:
+                    continue
+                _validate_april_rule(rule, source, problems)
+                rules[relative] = rule
+            artifact = installer.get("artifact")
+            names = artifact.get("expected_package_names") if isinstance(artifact, dict) else None
+            if isinstance(names, list) and rules[relative].get("name") not in names:
+                problems.append(Problem(source, "name", "must match one of the installer's expected_package_names"))
+    for source in sorted((app_dir / "preprocessing").rglob("*.toml")):
+        if source.relative_to(app_dir).as_posix() not in referenced:
+            problems.append(Problem(source, "", "APRIL rule is not referenced by an installer"))
+    return rules
 
 
 def _validate_app(
@@ -1036,6 +1172,7 @@ def validate_catalog(root: Path, *, abbs_tree: Path | None = None, abbs_commit: 
         categories.setdefault("uncategorized", {"name": {"en": "Uncategorized", "zh-CN": "未分类"}})
     apps: dict[str, dict[str, Any]] = {}
     app_dirs: dict[str, Path] = {}
+    april_rules: dict[str, dict[str, Any]] = {}
     apps_root = manual_root / "apps"
     if not apps_root.is_dir():
         problems.append(Problem(apps_root, "", "apps directory does not exist"))
@@ -1055,6 +1192,8 @@ def validate_catalog(root: Path, *, abbs_tree: Path | None = None, abbs_commit: 
         if app is not None:
             apps[app_id] = app
             app_dirs[app_id] = app_dir
+            for relative, rule in _read_april_rules(app, app_dir, problems).items():
+                april_rules[_catalog_asset_path(app_id, str(Path(relative).with_suffix(".json")))] = rule
 
     collections: dict[str, dict[str, Any]] = {}
     collections_root = manual_root / "collections"
@@ -1070,7 +1209,7 @@ def validate_catalog(root: Path, *, abbs_tree: Path | None = None, abbs_commit: 
                 collections[collection_id] = collection
 
     homepage = _read_homepage(manual_root, apps, collections, config.get("default_locale"), problems)
-    return Catalog(root, config, categories, apps, app_dirs, collections, homepage, inventory), problems
+    return Catalog(root, config, categories, apps, app_dirs, collections, homepage, april_rules, inventory), problems
 
 
 def _json_ready(value: Any) -> Any:
@@ -1107,6 +1246,13 @@ def _compile_app(app_id: str, app: dict[str, Any], app_dir: Path) -> dict[str, A
             media[asset] = _catalog_asset_path(app_id, media[asset])
     for screenshot in media.get("screenshots", []):
         screenshot["path"] = _catalog_asset_path(app_id, screenshot["path"])
+    for installer in compiled["installers"]:
+        if "preprocessing" in installer:
+            preprocessing = installer["preprocessing"]
+            preprocessing["rules"] = [
+                _catalog_asset_path(app_id, str(Path(relative).with_suffix(".json")))
+                for relative in preprocessing["rules"]
+            ]
     return compiled
 
 
@@ -1186,6 +1332,8 @@ def build_catalog(
     output.mkdir(parents=True)
     if inventory is not None:
         _write_json(output / "abbs-packages.json", inventory)
+    for relative, rule in sorted(catalog.april_rules.items()):
+        _write_json(output / relative, [rule])
 
     entries: list[dict[str, Any]] = []
     for app_id in sorted(catalog.apps):

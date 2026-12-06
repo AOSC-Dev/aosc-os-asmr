@@ -114,6 +114,18 @@
       "description": "True only for an explicitly external application absent from ABBS."
     }
   },
+  "if": {
+    "required": ["installers"],
+    "properties": {
+      "installers": {
+        "contains": { "type": "object", "required": ["preprocessing"] }
+      }
+    }
+  },
+  "then": {
+    "required": ["external"],
+    "properties": { "external": { "const": true } }
+  },
   "$defs": {
     "httpsUrl": {
       "type": "string",
@@ -324,6 +336,28 @@
         },
         "artifact": {
           "type": "object"
+        },
+        "preprocessing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "rules"],
+          "properties": {
+            "kind": { "const": "april" },
+            "rules": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^preprocessing/[a-z0-9][a-z0-9._-]*\\.toml$"
+              }
+            }
+          }
+        }
+      },
+      "dependentSchemas": {
+        "preprocessing": {
+          "properties": { "kind": { "enum": ["direct-deb", "browser-assisted-deb"] } }
         }
       },
       "if": { "properties": { "kind": { "const": "aosc-repository" } } },

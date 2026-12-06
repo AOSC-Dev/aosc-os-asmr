@@ -78,6 +78,7 @@ manual/repository.toml          Repository compatibility policy
 manual/apps/<id>/app.toml       Handwritten overrides and external apps
 manual/apps/<id>/description.*.md  Localized descriptions
 manual/apps/<id>/assets/        Icons, hero images, and screenshots
+manual/apps/<id>/preprocessing/*.toml  APRIL preprocessing rules
 manual/collections/*.toml       Ordered app lists, including essentials.toml
 manual/homepage/hero.toml       Homepage banners in display order
 manual/homepage/assets/         Artwork for the homepage banner
@@ -93,3 +94,4 @@ Production metadata must not be duplicated into handwritten indexes.
 `asmr build` generates `index.json`, application detail documents,
 collections, `homepage.json`, assets, and the digest manifest.
 
+See the [APRIL guide](docs/april.md) for external DEB preprocessing rules and generated JSON.
