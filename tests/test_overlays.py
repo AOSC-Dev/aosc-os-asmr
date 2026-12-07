@@ -103,16 +103,31 @@ class OverlayTests(unittest.TestCase):
     def test_generated_package_is_usable_without_manual_metadata_or_media(self):
         index = self.build()
         self.assertEqual(["sample-app"], [app["id"] for app in index["apps"]])
-        detail = self.detail()
+        detail = index["apps"][0]
+        self.assertEqual("system-package", detail["entry_type"])
+        self.assertFalse((self.output / "apps/sample-app.json").exists())
         self.assertFalse(detail["external"])
         self.assertEqual("Original English description", detail["locales"]["en"]["summary"])
-        self.assertEqual(["sample-app"], detail["installers"][0]["package"]["names"])
-        self.assertEqual("1.0", detail["abbs"]["packages"]["sample-app"]["source_version"])
+        self.assertEqual(["sample-app"], detail["package_refs"])
+        inventory = json.loads((self.output / "abbs-packages.json").read_text())
+        self.assertEqual("1.0", inventory["packages"]["sample-app"]["source_version"])
+
+    def test_removing_overlay_removes_detail_and_manifest_entry(self):
+        self.overlay("sample-app", '[locales.en]\nsummary="Application"\n')
+        self.build()
+        before = json.loads((self.output / "manifest.json").read_text())
+        shutil.rmtree(self.manual / "apps/sample-app")
+        self.build()
+        after = json.loads((self.output / "manifest.json").read_text())
+        self.assertNotEqual(before["catalog_revision"], after["catalog_revision"])
+        self.assertFalse((self.output / "apps/sample-app.json").exists())
+        self.assertNotIn("apps/sample-app.json", [item["path"] for item in after["files"]])
 
     def test_partial_locale_override_retains_sibling_fields_and_raw_facts(self):
         self.overlay("sample-app", '[locales."zh-CN"]\nsummary="人工中文简介"\n')
         self.build()
         detail = self.detail()
+        self.assertEqual("application", detail["entry_type"])
         self.assertEqual("人工中文简介", detail["locales"]["zh-CN"]["summary"])
         self.assertEqual("sample-app", detail["locales"]["zh-CN"]["name"])
         self.assertEqual("Original English description", detail["locales"]["en"]["summary"])
@@ -177,14 +192,17 @@ class OverlayTests(unittest.TestCase):
             self.build()
 
     def test_overlay_asset_and_unknown_field_validation_still_applies(self):
-        for metadata in ('[media]\nicon="../outside.svg"\n', 'visiblity="hidden"\n'):
+        for metadata in ('[media]\nicon="../outside.svg"\n', 'visiblity="hidden"\n', 'entry_type="application"\n'):
             with self.subTest(metadata=metadata):
                 self.overlay("sample-app", metadata)
                 with self.assertRaises(ValueError):
                     self.build()
 
-    def test_generated_ids_can_be_used_in_collections(self):
+    def test_collections_require_manual_applications(self):
         (self.manual / "collections/essentials.toml").write_text('schema_version=1\nid="essentials"\nvisibility="listed"\napps=["sample-app"]\n[locales.en]\ntitle="Essentials"\n')
+        with self.assertRaises(ValueError):
+            self.build()
+        self.overlay("sample-app", '[locales.en]\nsummary="Selected application"\n')
         self.build()
         collections = json.loads((self.output / "collections.json").read_text())
         self.assertEqual(["sample-app"], collections["collections"][0]["apps"])

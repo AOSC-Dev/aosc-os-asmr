@@ -1053,23 +1053,25 @@ def validate_catalog(root: Path, *, abbs_tree: Path | None = None, abbs_commit: 
         app = _validate_app(root, app_dir, app_dir / "app.toml", set(categories), problems,
                             data=data, generated=inventory is not None and data.get("external") is False)
         if app is not None:
+            app["entry_type"] = "application" if app_id in manual else "system-package"
             apps[app_id] = app
             app_dirs[app_id] = app_dir
 
+    applications = {key: app for key, app in apps.items() if app["entry_type"] == "application"}
     collections: dict[str, dict[str, Any]] = {}
     collections_root = manual_root / "collections"
     if not collections_root.is_dir():
         problems.append(Problem(collections_root, "", "collections directory does not exist"))
     else:
         for path in sorted(collections_root.glob("*.toml")):
-            collection = _validate_collection(path, set(apps), problems)
+            collection = _validate_collection(path, set(applications), problems)
             if collection is not None and _is_nonempty_string(collection.get("id")):
                 collection_id = collection["id"]
                 if collection_id in collections:
                     problems.append(Problem(path, "id", f"duplicate collection ID: {collection_id}"))
                 collections[collection_id] = collection
 
-    homepage = _read_homepage(manual_root, apps, collections, config.get("default_locale"), problems)
+    homepage = _read_homepage(manual_root, applications, collections, config.get("default_locale"), problems)
     return Catalog(root, config, categories, apps, app_dirs, collections, homepage, inventory), problems
 
 
@@ -1131,7 +1133,7 @@ def _sha256(path: Path) -> str:
 
 
 def _catalog_revision(root: Path, abbs_inventory: dict[str, Any] | None = None) -> str:
-    digest = hashlib.sha256()
+    digest = hashlib.sha256(b"entry_type:application/system-package:v1\n")
     sources = [root / "repository.toml"]
     for directory in ("taxonomy", "apps", "collections", "homepage"):
         base = root / directory
@@ -1205,14 +1207,16 @@ def build_catalog(
                     "source_commit": inventory["source_commit"],
                     "packages": {name: inventory["packages"][name] for name in refs},
                 }
-        _write_json(output / "apps" / f"{app_id}.json", compiled)
+        if app["entry_type"] == "application":
+            _write_json(output / "apps" / f"{app_id}.json", compiled)
         assets = app_dir / "assets"
-        if assets.is_dir():
+        if app["entry_type"] == "application" and assets.is_dir():
             shutil.copytree(assets, output / "apps" / app_id / "assets")
         if app["visibility"] == "listed" and app["lifecycle"] == "active":
             entries.append(
                 {
                     "id": app_id,
+                    "entry_type": app["entry_type"],
                     "external": app.get("external", False),
                     "default_locale": app["default_locale"],
                     "locales": {

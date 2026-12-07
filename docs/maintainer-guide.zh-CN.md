@@ -201,3 +201,16 @@ CI 通过只代表格式和静态安全约束正确，不代表软件值得信�
 - 暂时不希望出现在搜索中时使用 `visibility = "unlisted"`；
 - 不删除已经发布的 ID 后复用于其他软件；
 - 外部 DEB 更新时重新确认包名、架构、下载政策和服务可用性。
+
+### 应用分类
+
+构建器为每个索引条目生成 `entry_type`。存在有效的
+`manual/apps/<id>/app.toml` 即归类为 `application`，包括仅覆盖语言字段的条目
+和外部应用；纯 ABBS 自动生成条目归类为 `system-package`。不要在源 TOML 中
+填写 `entry_type`：编辑器 schema 描述源字段，而非生成结果。部分覆盖以及
+`external` 和验证字段的原有语义不变。
+
+`index.apps` 保留已列出的系统包供搜索使用。只有应用生成 `apps/<id>.json`
+详情，并可进入集合和首页推荐。系统包的安装器元数据和 `package_refs` 仅供
+查找，不能据此提供安装操作。消费者应将缺少分类的条目按只读处理，部署时
+配套更新 Aoska。分类计入 `catalog_revision`，最低客户端版本保持不变。
