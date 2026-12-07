@@ -83,8 +83,10 @@ class AbbsBuildTests(unittest.TestCase):
         asmr.build_catalog(root, output, abbs_tree=self.tree)
         inventory = json.loads((output / "abbs-packages.json").read_text())
         self.assertIn("sample-app", inventory["packages"])
-        app = json.loads((output / "apps/sample-app.json").read_text())
-        self.assertEqual({"backend": "amo", "names": ["sample-app"]}, app["installers"][0]["package"])
+        self.assertFalse((output / "apps/sample-app.json").exists())
+        app = json.loads((output / "index.json").read_text())["apps"][0]
+        self.assertEqual("system-package", app["entry_type"])
+        self.assertEqual(["sample-app"], app["package_refs"])
         homepage = json.loads((output / "homepage.json").read_text())
         self.assertEqual({"schema_version": 1, "hero": None, "banners": [], "essentials": None, "guides": {"items": []}}, homepage)
         self.assertEqual(["sample-app"], [app["id"] for app in json.loads((output / "index.json").read_text())["apps"]])

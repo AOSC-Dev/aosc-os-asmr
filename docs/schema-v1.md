@@ -52,7 +52,8 @@ Required top-level fields for a standalone, fully authored entry (including exte
 - `installers`
 
 Only applications with `visibility = "listed"` and `lifecycle = "active"`
-appear in the generated search index.
+appear in browsing and search. The index also retains non-listed application
+identities for package bindings.
 
 ### 2.1 Localized content
 
@@ -274,3 +275,23 @@ Production publication additionally requires a fixed-public-key signature over
 the manifest. Signing and stable publication are outside the current
 validation CI.
 
+
+### Application classification
+
+The builder generates `entry_type` for every index entry. A valid
+`manual/apps/<id>/app.toml` makes the entry an `application`, including a
+locale-only override or an external application. Pure ABBS entries are
+`system-package`. Do not write `entry_type` in source TOML; the editor schema
+describes source fields, not generated output. Partial overrides and the
+meaning of `external` and verification fields are unchanged.
+
+`index.apps` retains listed system packages for search and the identity and
+`visibility` of every active application. Clients display only `listed` entries
+in search; unlisted and hidden applications remain manageable through direct links.
+Only applications get
+`apps/<id>.json` details and may appear in collections or homepage recommendations.
+System package installer metadata and `package_refs` are lookup information,
+not permission to offer installation. Consumers must treat missing classification
+as read-only and deploy this change together with the matching Aoska update.
+Classification participates in `catalog_revision`; the minimum client version
+is unchanged.
