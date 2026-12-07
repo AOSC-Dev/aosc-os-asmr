@@ -1133,7 +1133,7 @@ def _sha256(path: Path) -> str:
 
 
 def _catalog_revision(root: Path, abbs_inventory: dict[str, Any] | None = None) -> str:
-    digest = hashlib.sha256(b"entry_type:application/system-package:v1\n")
+    digest = hashlib.sha256(b"entry_type:application/system-package;visibility:v1\n")
     sources = [root / "repository.toml"]
     for directory in ("taxonomy", "apps", "collections", "homepage"):
         base = root / directory
@@ -1212,11 +1212,12 @@ def build_catalog(
         assets = app_dir / "assets"
         if app["entry_type"] == "application" and assets.is_dir():
             shutil.copytree(assets, output / "apps" / app_id / "assets")
-        if app["visibility"] == "listed" and app["lifecycle"] == "active":
+        if app["lifecycle"] == "active" and (app["visibility"] == "listed" or app["entry_type"] == "application"):
             entries.append(
                 {
                     "id": app_id,
                     "entry_type": app["entry_type"],
+                    "visibility": app["visibility"],
                     "external": app.get("external", False),
                     "default_locale": app["default_locale"],
                     "locales": {

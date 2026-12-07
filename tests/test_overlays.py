@@ -133,6 +133,15 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual("Original English description", detail["locales"]["en"]["summary"])
         self.assertEqual("Original English description", detail["abbs"]["packages"]["sample-app"]["description"])
 
+    def test_non_listed_application_identity_is_retained_for_package_bindings(self):
+        for visibility in ("unlisted", "hidden"):
+            with self.subTest(visibility=visibility):
+                self.overlay("sample-app", f'visibility="{visibility}"\n[locales.en]\nsummary="Maintained application"\n')
+                index = self.build()
+                self.assertEqual("application", index["apps"][0]["entry_type"])
+                self.assertEqual(visibility, index["apps"][0]["visibility"])
+                self.assertTrue((self.output / "apps/sample-app.json").is_file())
+
     def test_name_only_translation_and_partial_publisher(self):
         self.overlay("sample-app", '[locales."zh-CN"]\nname="示例"\n[publisher]\nname="Example"\n')
         entry, = self.build()["apps"]

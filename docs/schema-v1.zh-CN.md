@@ -47,7 +47,8 @@ JSON Schema 用于编辑器补全。
 - `disclosures`
 - `installers`
 
-只有 `visibility = "listed"` 且 `lifecycle = "active"` 的应用会进入搜索索引。
+只有 `visibility = "listed"` 且 `lifecycle = "active"` 的应用会出现在浏览和搜索中。
+索引也保留未列出应用的身份，供软件包绑定使用。
 
 ### 2.1 多语言内容
 
@@ -258,7 +259,9 @@ dist/v1/manifest.json
 填写 `entry_type`：编辑器 schema 描述源字段，而非生成结果。部分覆盖以及
 `external` 和验证字段的原有语义不变。
 
-`index.apps` 保留已列出的系统包供搜索使用。只有应用生成 `apps/<id>.json`
+`index.apps` 保留已列出的系统包供搜索使用，也包含所有有效应用的身份与 `visibility`。
+客户端搜索只展示 `listed` 条目；`unlisted` 和 `hidden` 应用仍可通过直达链接管理。
+只有应用生成 `apps/<id>.json`
 详情，并可进入集合和首页推荐。系统包的安装器元数据和 `package_refs` 仅供
 查找，不能据此提供安装操作。消费者应将缺少分类的条目按只读处理，部署时
 配套更新 Aoska。分类计入 `catalog_revision`，最低客户端版本保持不变。
